@@ -242,4 +242,4 @@ with col2:
                     f"**Kết quả:** {g_label} (`{g_top['score']*100:.2f}%`) — "
                     f"Nhóm tuổi **`{a_top['label']}`** (`{a_top['score']*100:.2f}%`)"
                 )
-    st.markdown("</div>", unsafe
+    st.markdown("</div>", unsafe)
