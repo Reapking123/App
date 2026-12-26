@@ -73,9 +73,19 @@ device = 0 if torch.cuda.is_available() else -1
 @st.cache_resource
 def load_models():
     haar = None
+    haar_status = "OK"
     try:
-        xml_path = Path("/tmp/haarcascade_frontalface_default.xml")
-        if not xml_path.exists() or xml_path.stat().st_size < 10000:
+        candidates = [
+            Path(cv2.data.haarcascades) / "haarcascade_frontalface_default.xml",
+            Path("/tmp/haarcascade_frontalface_default.xml"),
+        ]
+        xml_path = next(
+            (p for p in candidates if p.exists() and p.stat().st_size > 10000),
+            None,
+        )
+
+        if xml_path is None:
+            xml_path = Path("/tmp/haarcascade_frontalface_default.xml")
             url = (
                 "https://raw.githubusercontent.com/opencv/opencv/4.x/data/"
                 "haarcascades/haarcascade_frontalface_default.xml"
@@ -85,8 +95,10 @@ def load_models():
         candidate = cv2.CascadeClassifier(str(xml_path))
         if hasattr(candidate, "empty") and not candidate.empty():
             haar = candidate
-    except Exception:
-        haar = None
+        else:
+            haar_status = f"Cascade rỗng hoặc không đọc được: {xml_path}"
+    except Exception as e:
+        haar_status = f"Lỗi tải Haar Cascade: {e}"
 
     age_clf = pipeline(
         "image-classification",
@@ -98,26 +110,46 @@ def load_models():
         model="rizvandwiki/gender-classification",
         device=device,
     )
-    return haar, age_clf, gender_clf
+    return haar, haar_status, age_clf, gender_clf
 
 
 def detect_faces(image_pil, haar):
     boxes = []
     if haar is None:
         return boxes
-    try:
-        gray = cv2.cvtColor(np.array(image_pil), cv2.COLOR_RGB2GRAY)
+
+    rgb = np.array(image_pil)
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    gray_eq = cv2.equalizeHist(gray)
+
+    for src in (gray, gray_eq):
         faces = haar.detectMultiScale(
-            gray,
-            scaleFactor=1.1,
-            minNeighbors=5,
-            minSize=(40, 40),
+            src,
+            scaleFactor=1.08,
+            minNeighbors=3,
+            minSize=(60, 60),
         )
-        for x, y, w, h in faces:
-            boxes.append((int(x), int(y), int(x + w), int(y + h)))
-    except Exception:
-        pass
-    return boxes
+        if len(faces) > 0:
+            for x, y, w, h in faces:
+                boxes.append((int(x), int(y), int(x + w), int(y + h)))
+            break
+
+    # Loại bỏ các khung trùng lặp gần nhau nếu có
+    filtered = []
+    for x1, y1, x2, y2 in sorted(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), reverse=True):
+        keep = True
+        for fx1, fy1, fx2, fy2 in filtered:
+            ix1, iy1 = max(x1, fx1), max(y1, fy1)
+            ix2, iy2 = min(x2, fx2), min(y2, fy2)
+            inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+            area = max(1, (x2 - x1) * (y2 - y1))
+            if inter / area > 0.5:
+                keep = False
+                break
+        if keep:
+            filtered.append((x1, y1, x2, y2))
+
+    return filtered
 
 
 st.markdown(
@@ -130,7 +162,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-haar, age_clf, gender_clf = load_models()
+haar, haar_status, age_clf, gender_clf = load_models()
 
 col1, col2 = st.columns(2, gap="large")
 
@@ -165,7 +197,7 @@ with col2:
 
     if img is None:
         st.info("Chưa có dữ liệu. Hãy tải ảnh lên hoặc chụp từ webcam ở cột bên trái.")
-    elif analyze_btn or img is not None:
+    else:
         with st.spinner("Đang phân tích khuôn mặt..."):
             boxes = detect_faces(img, haar)
             annotated = img.copy()
@@ -203,10 +235,11 @@ with col2:
                 g_label = "Nữ" if "female" in g_top["label"].lower() else "Nam"
                 st.image(img, caption="Ảnh phân tích (toàn khung)", use_container_width=True)
                 st.warning(
-                    "Không khoanh vùng được khuôn mặt riêng lẻ, đang phân tích trên toàn bộ ảnh."
+                    "Không khoanh vùng được khuôn mặt riêng lẻ, đang phân tích trên toàn bộ ảnh. "
+                    f"({haar_status})"
                 )
                 st.success(
                     f"**Kết quả:** {g_label} (`{g_top['score']*100:.2f}%`) — "
                     f"Nhóm tuổi **`{a_top['label']}`** (`{a_top['score']*100:.2f}%`)"
                 )
-    st.markdown("</div>", unsafe_allow_html=True)
+    st.markdown("</div>", unsafe
