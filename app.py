@@ -13,10 +13,17 @@ torch_device = "cuda" if torch.cuda.is_available() else "cpu"
 
 
 @st.cache_resource
+@st.cache_resource
 def load_models():
-    haar = cv2.CascadeClassifier(
-        cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-    )
+    haar = None
+    try:
+        cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+        candidate = cv2.CascadeClassifier(cascade_path)
+        if candidate is not None and not candidate.empty():
+            haar = candidate
+    except Exception:
+        haar = None
+
     mtcnn = MTCNN(keep_all=True, device=torch_device)
     age_clf = pipeline(
         "image-classification",
@@ -33,21 +40,14 @@ def load_models():
 
 def detect_faces(image_pil, detector_type, haar, mtcnn):
     boxes = []
-    if detector_type == "Nhanh (Haar Cascade)":
+   if detector_type == "Nhanh (Haar Cascade)" and haar is not None:
         gray = cv2.cvtColor(np.array(image_pil), cv2.COLOR_RGB2GRAY)
         faces = haar.detectMultiScale(gray, 1.1, 5, minSize=(40, 40))
         for x, y, w, h in faces:
             boxes.append((int(x), int(y), int(x + w), int(y + h)))
     else:
         raw_boxes, _ = mtcnn.detect(image_pil)
-        if raw_boxes is not None:
-            w_img, h_img = image_pil.size
-            for box in raw_boxes:
-                x1, y1, x2, y2 = [int(b) for b in box]
-                x1, y1 = max(0, x1), max(0, y1)
-                x2, y2 = min(w_img, x2), min(h_img, y2)
-                if x2 > x1 and y2 > y1:
-                    boxes.append((x1, y1, x2, y2))
+        ...
     return boxes
 
 
