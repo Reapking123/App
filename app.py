@@ -14,46 +14,53 @@ st.set_page_config(
     layout="wide",
 )
 
-# Làm giao diện sáng, gọn và giống Gradio trên Google Colab
 st.markdown(
     """
     <style>
     .stApp {
-        background-color: #f9fafb;
-        color: #111827;
+        background-color: #e2e8f0;
+        color: #0f172a;
     }
     .main-title {
         text-align: center;
         font-size: 2rem;
-        font-weight: 700;
-        margin-bottom: 0.2rem;
-        color: #1f2937;
+        font-weight: 800;
+        margin-bottom: 0.25rem;
+        color: #0f172a;
     }
     .sub-title {
         text-align: center;
-        color: #6b7280;
+        color: #334155;
         margin-bottom: 1.5rem;
     }
     .gradio-card {
         background-color: #ffffff;
-        border: 1px solid #e5e7eb;
+        border: 1.5px solid #94a3b8;
         border-radius: 12px;
         padding: 18px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
         margin-bottom: 12px;
+    }
+    .gradio-card h2, .gradio-card h3, .gradio-card label, .gradio-card p {
+        color: #0f172a !important;
+    }
+    [data-testid="stFileUploaderDropzone"] {
+        background-color: #f8fafc !important;
+        border: 1.5px dashed #475569 !important;
+        color: #0f172a !important;
     }
     div.stButton > button {
         width: 100%;
-        background-color: #f97316;
-        color: white;
-        font-weight: 600;
+        background-color: #c2410c;
+        color: #ffffff !important;
+        font-weight: 700;
         border-radius: 8px;
-        border: none;
-        padding: 0.6rem 1rem;
+        border: 1px solid #9a3412;
+        padding: 0.65rem 1rem;
     }
     div.stButton > button:hover {
-        background-color: #ea580c;
-        color: white;
+        background-color: #9a3412;
+        color: #ffffff !important;
     }
     </style>
     """,
@@ -67,7 +74,6 @@ device = 0 if torch.cuda.is_available() else -1
 def load_models():
     haar = None
     try:
-        # Ưu tiên tải thẳng file XML chuẩn về /tmp để tránh lỗi cv2.data trên Streamlit Cloud
         xml_path = Path("/tmp/haarcascade_frontalface_default.xml")
         if not xml_path.exists() or xml_path.stat().st_size < 10000:
             url = (
@@ -192,7 +198,6 @@ with col2:
                 for line in results:
                     st.success(line)
             else:
-                # Fallback an toàn: phân tích toàn ảnh nếu không cắt được mặt bằng Haar Cascade
                 g_top = gender_clf(img)[0]
                 a_top = age_clf(img)[0]
                 g_label = "Nữ" if "female" in g_top["label"].lower() else "Nam"
